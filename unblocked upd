@@ -1,0 +1,123 @@
+import os
+import zipfile
+
+# Define project structure
+project_name = "gavinunblocked"
+base_dir = f"/mnt/data/{project_name}"
+
+# Create directories
+os.makedirs(f"{base_dir}/public/games", exist_ok=True)
+
+# 1. package.json
+package_json = """{
+  "name": "gavinunblocked",
+  "version": "1.0.0",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "node-fetch": "^2.6.7"
+  }
+}"""
+
+# 2. server.js
+server_js = """const express = require("express");
+const fetch = require("node-fetch");
+const path = require("path");
+
+const app = express();
+const PORT = process.env.PORT || 3000;
+
+app.use(express.static(path.join(__dirname, "public")));
+
+app.get("/proxy", async (req, res) => {
+  const targetUrl = req.query.url;
+  if (!targetUrl) return res.status(400).send("No URL provided");
+
+  try {
+    const response = await fetch(targetUrl);
+    const body = await response.text();
+    res.send(body.replace(/<head>/i, `<head><base href="${targetUrl}">`));
+  } catch (err) {
+    res.status(500).send("Error loading site: " + err.message);
+  }
+});
+
+app.get("/", (req, res) => {
+  res.sendFile(path.join(__dirname, "public", "index.html"));
+});
+
+app.listen(PORT, () => {
+  console.log(`🚀 GavinUnblocked running at http://localhost:${PORT}`);
+});"""
+
+# 3. index.html
+index_html = """<!DOCTYPE html>
+<html>
+<head>
+  <title>GavinUnblocked</title>
+  <style>
+    body { font-family: Arial, sans-serif; text-align: center; background: #111; color: #eee; }
+    input { width: 60%; padding: 10px; border-radius: 10px; border: none; }
+    iframe { width: 95%; height: 80vh; margin-top: 15px; border: 2px solid #444; border-radius: 12px; }
+    button { padding: 10px 20px; margin: 5px; border: none; border-radius: 8px; background: #444; color: white; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <h1>🌐 GavinUnblocked Browser</h1>
+  <form onsubmit="openSite(event)">
+    <input id="url" type="text" placeholder="Enter URL (e.g. https://example.com)">
+    <button type="submit">Go</button>
+  </form>
+  <br>
+  <button onclick="loadGame()">🎮 Play Game</button>
+  <iframe id="viewer"></iframe>
+
+  <script>
+    function openSite(e) {
+      e.preventDefault();
+      let url = document.getElementById("url").value;
+      if (!url.startsWith("http")) url = "https://" + url;
+      document.getElementById("viewer").src = "/proxy?url=" + encodeURIComponent(url);
+    }
+    function loadGame() {
+      document.getElementById("viewer").src = "/games/2048.html";
+    }
+  </script>
+</body>
+</html>"""
+
+# 4. Simple 2048 placeholder
+game_2048 = """<!DOCTYPE html>
+<html>
+<head><title>2048 Game</title></head>
+<body style="text-align:center; background:#222; color:white; font-family:Arial;">
+  <h1>🎮 2048 Game Placeholder</h1>
+  <p>This is a placeholder for the 2048 game. You can replace this file with the real game later.</p>
+</body>
+</html>"""
+
+# Write files
+with open(f"{base_dir}/package.json", "w") as f:
+    f.write(package_json)
+
+with open(f"{base_dir}/server.js", "w") as f:
+    f.write(server_js)
+
+with open(f"{base_dir}/public/index.html", "w") as f:
+    f.write(index_html)
+
+with open(f"{base_dir}/public/games/2048.html", "w") as f:
+    f.write(game_2048)
+
+# Create zip file
+zip_path = f"/mnt/data/{project_name}.zip"
+with zipfile.ZipFile(zip_path, 'w') as zipf:
+    for root, dirs, files in os.walk(base_dir):
+        for file in files:
+            file_path = os.path.join(root, file)
+            zipf.write(file_path, os.path.relpath(file_path, base_dir))
+
+zip_path
